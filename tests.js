@@ -19,14 +19,58 @@ test("incident lifecycle in an isolated local database", async (t) => {
     severity: "High",
     description: "Jobs stalled",
   };
+  const assertRejectedCreate = async (payload) => {
+    await api.post(base).send(payload).expect(400);
+    assert.equal(await mongoose.model("Incident").countDocuments(), 0);
+  };
+  await assertRejectedCreate({ ...data, title: " " });
+  await assertRejectedCreate({ ...data, service: " \t " });
+  await assertRejectedCreate({ ...data, title: "Tiny" });
+  await assertRejectedCreate({ ...data, title: "x".repeat(101) });
+  await assertRejectedCreate({ ...data, description: "x".repeat(2001) });
+  await assertRejectedCreate({ ...data, severity: "Urgent" });
+  await assertRejectedCreate({ ...data, status: "Closed" });
+  await assertRejectedCreate({ ...data, title: 10 });
+  await assertRejectedCreate({ ...data, extra: "unexpected" });
+  await assertRejectedCreate({ ...data, severity: ["High"] });
   await api
     .post(base)
-    .send({ ...data, title: " " })
-    .expect(400);
+    .set("Content-Type", "application/json")
+    .send('{"title":')
+    .expect(400)
+    .expect(({ body }) => {
+      assert.equal(body.error, "Invalid incident input.");
+      assert.equal(body.details[0].message, "Malformed JSON request.");
+    });
+  assert.equal(await mongoose.model("Incident").countDocuments(), 0);
+
   const { body } = await api.post(base).send(data).expect(201);
   const url = base + "/" + body._id;
   assert.equal(body.status, "Open");
-  await api.patch(url).send({ severity: "Bogus" }).expect(400);
+  const savedBeforeInvalidPatches = await mongoose.model("Incident").findById(body._id).lean();
+  const assertRejectedPatchUnchanged = async (payload) => {
+    await api.patch(url).send(payload).expect(400);
+    assert.deepEqual(
+      await mongoose.model("Incident").findById(body._id).lean(),
+      savedBeforeInvalidPatches,
+    );
+  };
+  await assertRejectedPatchUnchanged({ severity: "Bogus" });
+  await assertRejectedPatchUnchanged({ status: "Closed" });
+  await assertRejectedPatchUnchanged({ description: "x".repeat(2001) });
+  await assertRejectedPatchUnchanged({ title: " " });
+  await assertRejectedPatchUnchanged({ service: " \t " });
+  await assertRejectedPatchUnchanged({ description: " " });
+  await assertRejectedPatchUnchanged({ severity: " " });
+  await assertRejectedPatchUnchanged({ title: false });
+  await assertRejectedPatchUnchanged({ unknown: "field" });
+  await api.patch(url).send({}).expect(400);
+  assert.deepEqual(
+    await mongoose.model("Incident").findById(body._id).lean(),
+    savedBeforeInvalidPatches,
+  );
+  await api.patch(base + "/bad").send({ status: "Resolved" }).expect(400);
+  await api.patch(base + "/0123456789abcdef01234567").send({ status: "Resolved" }).expect(404);
   const { body: updated } = await api
     .patch(url)
     .send({ status: "Resolved" })
