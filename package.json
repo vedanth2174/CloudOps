@@ -1,0 +1,21 @@
+{
+  "name": "cloudops",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "api": "node --env-file=.env server.js",
+    "build": "vite build",
+    "test": "node --test tests.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "mongoose": "^8.24.15",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^6.4.6"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
+  }
+}
