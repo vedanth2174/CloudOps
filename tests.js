@@ -27,7 +27,12 @@ test("incident lifecycle in an isolated local database", async (t) => {
   const url = base + "/" + body._id;
   assert.equal(body.status, "Open");
   await api.patch(url).send({ severity: "Bogus" }).expect(400);
-  await api.patch(url).send({ status: "Resolved" }).expect(200);
+  const { body: updated } = await api
+    .patch(url)
+    .send({ status: "Resolved" })
+    .expect(200);
+  assert.equal(updated._id, body._id);
+  assert.equal(updated.status, "Resolved");
   assert.equal((await api.get(url)).body.status, "Resolved");
   await api.get(base + "?status=Open").expect(200, []);
   await api.delete(url).expect(200);

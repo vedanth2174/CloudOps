@@ -82,7 +82,7 @@ app.patch(item, validate, async (req, res) =>
     await Incident.findByIdAndUpdate(
       req.params.id,
       { $set: req.body },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     ),
   ),
 );
